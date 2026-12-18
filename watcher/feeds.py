@@ -10,6 +10,7 @@ class Item:
     name: str
     price: Decimal | None
     available: bool
+    qty: int | None = None
     url: str = ""
     currency: str = ""
 
@@ -23,6 +24,18 @@ def parse_price(value) -> Decimal | None:
     try:
         return Decimal(text)
     except InvalidOperation:
+        return None
+
+
+def parse_qty(value) -> int | None:
+    if value is None:
+        return None
+    text = str(value).strip().replace(" ", "")
+    if not text:
+        return None
+    try:
+        return int(float(text.replace(",", ".")))
+    except ValueError:
         return None
 
 
@@ -40,6 +53,19 @@ def _offer_name(offer) -> str:
     return " ".join(p for p in parts if p)
 
 
+def _offer_qty(offer) -> int | None:
+    qty = parse_qty(_text(offer, "count") or None)
+    if qty is not None:
+        return qty
+    # старый вариант: остатки по точкам в <outlets>
+    outlets = offer.find("outlets")
+    if outlets is None:
+        return None
+    counts = [parse_qty(o.get("instock")) for o in outlets.findall("outlet")]
+    counts = [c for c in counts if c is not None]
+    return sum(counts) if counts else None
+
+
 def parse_yml(data: bytes, wanted: set[str] | None = None) -> dict[str, Item]:
     """Фид в формате YML (Яндекс Маркет). wanted - какие id нужны, остальное пропускаем."""
     items = {}
@@ -49,11 +75,15 @@ def parse_yml(data: bytes, wanted: set[str] | None = None) -> dict[str, Item]:
         offer_id = (el.get("id") or "").strip()
         if offer_id and (wanted is None or offer_id in wanted):
             available = (el.get("available") or "true").strip().lower() != "false"
+            qty = _offer_qty(el)
+            if qty is not None and qty <= 0:
+                available = False
             items[offer_id] = Item(
                 id=offer_id,
                 name=_offer_name(el),
                 price=parse_price(_text(el, "price")),
                 available=available,
+                qty=qty,
                 url=_text(el, "url"),
                 currency=_text(el, "currencyId"),
             )
