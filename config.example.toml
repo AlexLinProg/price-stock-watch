@@ -1,0 +1,13 @@
+# скопируй в config.toml и поправь под себя
+
+[source]
+type = "yml"
+# ссылка на фид поставщика или путь к файлу
+url = "https://example.com/feed.xml"
+
+[watch]
+# id товаров из фида (атрибут id у offer)
+items = ["1001", "1002", "1003"]
+
+[storage]
+db = "watch.db"
