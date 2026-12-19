@@ -8,6 +8,9 @@ PRICE_DOWN = "price_down"
 PRICE_UP = "price_up"
 BACK_IN_STOCK = "back_in_stock"
 OUT_OF_STOCK = "out_of_stock"
+QTY = "qty"
+GONE = "gone"
+RETURNED = "returned"
 
 
 @dataclass(frozen=True)
@@ -28,8 +31,16 @@ def compare(old: dict[str, Snapshot], current: dict[str, Item | None]) -> list[C
     changes = []
     for item_id, item in current.items():
         prev = old.get(item_id)
-        if prev is None or item is None:
+        if prev is None:
             # новый товар просто запоминаем, без уведомления
+            continue
+        if item is None:
+            if prev.in_feed:
+                changes.append(Change(GONE, prev.item))
+            continue
+        if not prev.in_feed:
+            # вернулся в фид - пишем как есть сейчас, сравнивать с давним снимком смысла мало
+            changes.append(Change(RETURNED, item))
             continue
         before = prev.item
 
@@ -41,4 +52,8 @@ def compare(old: dict[str, Snapshot], current: dict[str, Item | None]) -> list[C
         if before.price is not None and item.price is not None and before.price != item.price:
             kind = PRICE_DOWN if item.price < before.price else PRICE_UP
             changes.append(Change(kind, item, before.price, item.price))
+
+        if (before.available and item.available and before.qty is not None
+                and item.qty is not None and before.qty != item.qty):
+            changes.append(Change(QTY, item, before.qty, item.qty))
     return changes
