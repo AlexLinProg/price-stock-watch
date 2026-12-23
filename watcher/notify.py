@@ -1,3 +1,6 @@
+import json
+import urllib.error
+import urllib.request
 from decimal import Decimal
 from html import escape
 
@@ -56,3 +59,52 @@ def format_message(changes: list[Change]) -> str:
 
     header = f"Что поменялось (товаров: {len(by_item)})"
     return header + "\n\n" + "\n\n".join(blocks)
+
+
+class NotifyError(Exception):
+    pass
+
+
+class ConsoleNotifier:
+    """Для --dry-run и демо: просто печатает."""
+
+    def send(self, text: str):
+        print(text)
+        print()
+
+
+class TelegramNotifier:
+    def __init__(self, token: str, chat_id: str, timeout: float = 20):
+        self.token = token
+        self.chat_id = chat_id
+        self.timeout = timeout
+
+    def send(self, text: str):
+        payload = {
+            "chat_id": self.chat_id,
+            "text": text,
+            "parse_mode": "HTML",
+            "disable_web_page_preview": True,
+        }
+        req = urllib.request.Request(
+            f"https://api.telegram.org/bot{self.token}/sendMessage",
+            data=json.dumps(payload).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                answer = json.loads(resp.read())
+        except urllib.error.HTTPError as e:
+            # в тексте ошибки не должно быть ссылки с токеном, берём только ответ телеграма
+            raise NotifyError(f"telegram ответил {e.code}: {_tg_description(e)}") from None
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            raise NotifyError(f"не достучался до telegram: {getattr(e, 'reason', e)}") from None
+        if not answer.get("ok"):
+            raise NotifyError(f"telegram не принял сообщение: {answer.get('description')}")
+
+
+def _tg_description(err) -> str:
+    try:
+        return json.loads(err.read()).get("description", "")
+    except Exception:
+        return ""

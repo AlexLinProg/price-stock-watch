@@ -11,3 +11,8 @@ items = ["1001", "1002", "1003"]
 
 [storage]
 db = "watch.db"
+
+[telegram]
+token = "your_token_here"
+# свой id можно узнать у @userinfobot, для группы id начинается с минуса
+chat_id = "your_chat_id"

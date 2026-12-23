@@ -19,6 +19,8 @@ class Config:
     source: Source
     items: list[str]
     db_path: Path
+    telegram_token: str = ""
+    telegram_chat_id: str = ""
     base_dir: Path = field(default_factory=Path.cwd)
 
 
@@ -44,7 +46,15 @@ def load_config(path: str | Path) -> Config:
         raise ConfigError("в [watch] пустой список items, не за чем следить")
 
     db = (raw.get("storage") or {}).get("db", "watch.db")
-    return Config(source=source, items=items, db_path=Path(_resolve(db, base_dir)), base_dir=base_dir)
+    tg = raw.get("telegram") or {}
+    return Config(
+        source=source,
+        items=items,
+        db_path=Path(_resolve(db, base_dir)),
+        telegram_token=str(tg.get("token", "")),
+        telegram_chat_id=str(tg.get("chat_id", "")),
+        base_dir=base_dir,
+    )
 
 
 def _resolve(value: str, base_dir: Path) -> str:
