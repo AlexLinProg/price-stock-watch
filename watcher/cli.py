@@ -11,6 +11,8 @@ def cmd_check(args) -> int:
     if args.dry_run:
         notifier = ConsoleNotifier()
     else:
+        if not cfg.telegram_token or not cfg.telegram_chat_id:
+            raise ConfigError("нет TELEGRAM_BOT_TOKEN или TELEGRAM_CHAT_ID в .env (или запусти с --dry-run)")
         notifier = TelegramNotifier(cfg.telegram_token, cfg.telegram_chat_id)
 
     result = run_check(cfg, notifier)

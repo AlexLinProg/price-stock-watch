@@ -1,4 +1,5 @@
 # скопируй в config.toml и поправь под себя
+# токен бота и chat_id лежат в .env (см. .env.example)
 
 [source]
 type = "yml"
@@ -11,8 +12,3 @@ items = ["1001", "1002", "1003"]
 
 [storage]
 db = "watch.db"
-
-[telegram]
-token = "your_token_here"
-# свой id можно узнать у @userinfobot, для группы id начинается с минуса
-chat_id = "your_chat_id"

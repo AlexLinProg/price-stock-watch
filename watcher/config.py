@@ -1,3 +1,4 @@
+import os
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -32,6 +33,7 @@ def load_config(path: str | Path) -> Config:
         raw = tomllib.load(f)
 
     base_dir = path.resolve().parent
+    load_dotenv(base_dir / ".env")
     src = raw.get("source") or {}
     if not src.get("url"):
         raise ConfigError("в [source] не указан url")
@@ -46,13 +48,12 @@ def load_config(path: str | Path) -> Config:
         raise ConfigError("в [watch] пустой список items, не за чем следить")
 
     db = (raw.get("storage") or {}).get("db", "watch.db")
-    tg = raw.get("telegram") or {}
     return Config(
         source=source,
         items=items,
         db_path=Path(_resolve(db, base_dir)),
-        telegram_token=str(tg.get("token", "")),
-        telegram_chat_id=str(tg.get("chat_id", "")),
+        telegram_token=os.environ.get("TELEGRAM_BOT_TOKEN", "").strip(),
+        telegram_chat_id=os.environ.get("TELEGRAM_CHAT_ID", "").strip(),
         base_dir=base_dir,
     )
 
@@ -63,3 +64,18 @@ def _resolve(value: str, base_dir: Path) -> str:
         return value
     p = Path(value).expanduser()
     return str(p if p.is_absolute() else base_dir / p)
+
+
+def load_dotenv(path: Path):
+    """Простой разбор .env, чтобы не тянуть python-dotenv ради двух строк.
+    То, что уже есть в окружении, не перетираем."""
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip().removeprefix("export ").strip()
+        value = value.strip().strip('"').strip("'")
+        os.environ.setdefault(key, value)
