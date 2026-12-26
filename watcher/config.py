@@ -4,6 +4,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 
+# больше 20 не надо: это не мониторинг всего каталога, а список того, что реально ждёшь
+MAX_ITEMS = 20
+
+
 class ConfigError(Exception):
     pass
 
@@ -43,9 +47,15 @@ def load_config(path: str | Path) -> Config:
         timeout=float(src.get("timeout", 30)),
     )
 
-    items = [str(i).strip() for i in (raw.get("watch") or {}).get("items", []) if str(i).strip()]
+    items = []
+    for i in (raw.get("watch") or {}).get("items", []):
+        i = str(i).strip()
+        if i and i not in items:
+            items.append(i)
     if not items:
         raise ConfigError("в [watch] пустой список items, не за чем следить")
+    if len(items) > MAX_ITEMS:
+        raise ConfigError(f"в [watch] {len(items)} товаров, можно не больше {MAX_ITEMS}")
 
     db = (raw.get("storage") or {}).get("db", "watch.db")
     return Config(
