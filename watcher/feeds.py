@@ -135,7 +135,11 @@ def make_item(row: dict, fields: dict) -> Item | None:
 
 def parse_csv(data: bytes, fields: dict | None = None, wanted: set[str] | None = None,
               delimiter: str = ",") -> dict[str, Item]:
-    text = data.decode("utf-8-sig")
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        # выгрузки из 1С и старых складских программ часто в windows-1251
+        text = data.decode("cp1251")
     reader = csv.DictReader(io.StringIO(text), delimiter=delimiter)
     items = {}
     for row in reader:
