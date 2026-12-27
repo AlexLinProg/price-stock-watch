@@ -10,6 +10,11 @@ url = "https://example.com/feed.xml"
 # delimiter = ";"
 # fields = { id = "sku", name = "title", price = "price", qty = "stock" }
 
+# для api поставщика: type = "json", где лежит список товаров и как называются поля
+# вложенные поля через точку
+# items_path = "data.products"
+# fields = { id = "article", price = "prices.retail", qty = "stock.total", available = "in_stock" }
+
 [watch]
 # id товаров из фида (атрибут id у offer)
 items = ["1001", "1002", "1003"]

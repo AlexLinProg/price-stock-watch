@@ -1,5 +1,6 @@
 import csv
 import io
+import json
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
@@ -106,30 +107,48 @@ NO = {"0", "false", "no", "нет", "n", "-", "нет в наличии", "out o
 
 
 def parse_available(value, qty: int | None) -> bool:
+    if isinstance(value, bool):
+        return value
     if value is None or str(value).strip() == "":
         # колонки наличия нет - смотрим на остаток
         return qty is None or qty > 0
     return str(value).strip().lower() not in NO
 
 
+def get_path(obj, path: str):
+    """'stock.total' -> obj['stock']['total']. Если ключ с точкой есть целиком - берём его."""
+    if not path:
+        return obj
+    if isinstance(obj, dict) and path in obj:
+        return obj[path]
+    for part in path.split("."):
+        if isinstance(obj, dict):
+            obj = obj.get(part)
+        elif isinstance(obj, list) and part.isdigit() and int(part) < len(obj):
+            obj = obj[int(part)]
+        else:
+            return None
+    return obj
+
+
 def make_item(row: dict, fields: dict) -> Item | None:
     """row - строка csv или объект из json, fields - какое поле у поставщика как называется."""
     f = {**DEFAULT_FIELDS, **fields}
-    item_id = str(row.get(f["id"]) or "").strip()
+    item_id = str(get_path(row, f["id"]) or "").strip()
     if not item_id:
         return None
-    qty = parse_qty(row.get(f["qty"]))
-    available = parse_available(row.get(f["available"]), qty)
+    qty = parse_qty(get_path(row, f["qty"]))
+    available = parse_available(get_path(row, f["available"]), qty)
     if qty is not None and qty <= 0:
         available = False
     return Item(
         id=item_id,
-        name=str(row.get(f["name"]) or "").strip(),
-        price=parse_price(row.get(f["price"])),
+        name=str(get_path(row, f["name"]) or "").strip(),
+        price=parse_price(get_path(row, f["price"])),
         available=available,
         qty=qty,
-        url=str(row.get(f["url"]) or "").strip(),
-        currency=str(row.get(f["currency"]) or "").strip(),
+        url=str(get_path(row, f["url"]) or "").strip(),
+        currency=str(get_path(row, f["currency"]) or "").strip(),
     )
 
 
@@ -143,6 +162,25 @@ def parse_csv(data: bytes, fields: dict | None = None, wanted: set[str] | None =
     reader = csv.DictReader(io.StringIO(text), delimiter=delimiter)
     items = {}
     for row in reader:
+        item = make_item(row, fields or {})
+        if item and (wanted is None or item.id in wanted):
+            items[item.id] = item
+    return items
+
+
+def parse_json(data: bytes, fields: dict | None = None, wanted: set[str] | None = None,
+               items_path: str = "") -> dict[str, Item]:
+    """Ответ API поставщика. items_path - где в ответе лежит список товаров, например data.products"""
+    rows = get_path(json.loads(data), items_path)
+    if isinstance(rows, dict):
+        # бывает, что товары лежат словарём id -> товар
+        rows = [{"id": k, **v} if isinstance(v, dict) else v for k, v in rows.items()]
+    if not isinstance(rows, list):
+        raise ValueError(f"по пути {items_path or '(корень)'} в ответе нет списка товаров")
+    items = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
         item = make_item(row, fields or {})
         if item and (wanted is None or item.id in wanted):
             items[item.id] = item
