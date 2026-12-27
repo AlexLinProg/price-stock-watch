@@ -2,7 +2,7 @@ from dataclasses import dataclass, field
 
 from .config import Config, Source
 from .diff import Change, compare
-from .feeds import Item, parse_yml
+from .feeds import Item, parse_csv, parse_yml
 from .fetch import read_source
 from .notify import format_message
 from .storage import Storage
@@ -16,6 +16,8 @@ class Result:
 
 
 def parse_feed(source: Source, data: bytes, wanted: set[str]) -> dict[str, Item]:
+    if source.type == "csv":
+        return parse_csv(data, source.fields, wanted, source.delimiter)
     return parse_yml(data, wanted)
 
 

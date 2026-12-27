@@ -1,3 +1,4 @@
+import csv
 import io
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
@@ -88,4 +89,57 @@ def parse_yml(data: bytes, wanted: set[str] | None = None) -> dict[str, Item]:
                 currency=_text(el, "currencyId"),
             )
         el.clear()
+    return items
+
+
+DEFAULT_FIELDS = {
+    "id": "id",
+    "name": "name",
+    "price": "price",
+    "qty": "qty",
+    "available": "available",
+    "url": "url",
+    "currency": "currency",
+}
+
+NO = {"0", "false", "no", "нет", "n", "-", "нет в наличии", "out of stock", "outofstock"}
+
+
+def parse_available(value, qty: int | None) -> bool:
+    if value is None or str(value).strip() == "":
+        # колонки наличия нет - смотрим на остаток
+        return qty is None or qty > 0
+    return str(value).strip().lower() not in NO
+
+
+def make_item(row: dict, fields: dict) -> Item | None:
+    """row - строка csv или объект из json, fields - какое поле у поставщика как называется."""
+    f = {**DEFAULT_FIELDS, **fields}
+    item_id = str(row.get(f["id"]) or "").strip()
+    if not item_id:
+        return None
+    qty = parse_qty(row.get(f["qty"]))
+    available = parse_available(row.get(f["available"]), qty)
+    if qty is not None and qty <= 0:
+        available = False
+    return Item(
+        id=item_id,
+        name=str(row.get(f["name"]) or "").strip(),
+        price=parse_price(row.get(f["price"])),
+        available=available,
+        qty=qty,
+        url=str(row.get(f["url"]) or "").strip(),
+        currency=str(row.get(f["currency"]) or "").strip(),
+    )
+
+
+def parse_csv(data: bytes, fields: dict | None = None, wanted: set[str] | None = None,
+              delimiter: str = ",") -> dict[str, Item]:
+    text = data.decode("utf-8-sig")
+    reader = csv.DictReader(io.StringIO(text), delimiter=delimiter)
+    items = {}
+    for row in reader:
+        item = make_item(row, fields or {})
+        if item and (wanted is None or item.id in wanted):
+            items[item.id] = item
     return items

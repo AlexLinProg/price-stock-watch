@@ -17,6 +17,8 @@ class Source:
     type: str
     url: str
     timeout: float = 30
+    fields: dict = field(default_factory=dict)
+    delimiter: str = ","
 
 
 @dataclass
@@ -45,7 +47,11 @@ def load_config(path: str | Path) -> Config:
         type=str(src.get("type", "yml")).lower(),
         url=_resolve(src["url"], base_dir),
         timeout=float(src.get("timeout", 30)),
+        fields={str(k): str(v) for k, v in (src.get("fields") or {}).items()},
+        delimiter=str(src.get("delimiter", ",")),
     )
+    if source.type not in ("yml", "csv"):
+        raise ConfigError(f"не знаю тип источника {source.type!r}, есть yml и csv")
 
     items = []
     for i in (raw.get("watch") or {}).get("items", []):

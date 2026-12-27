@@ -6,6 +6,10 @@ type = "yml"
 # ссылка на фид поставщика или путь к файлу
 url = "https://example.com/feed.xml"
 
+# для csv: type = "csv", разделитель и как называются колонки у поставщика
+# delimiter = ";"
+# fields = { id = "sku", name = "title", price = "price", qty = "stock" }
+
 [watch]
 # id товаров из фида (атрибут id у offer)
 items = ["1001", "1002", "1003"]
