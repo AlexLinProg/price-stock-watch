@@ -26,7 +26,7 @@ def parse_feed(source: Source, data: bytes, wanted: set[str]) -> dict[str, Item]
 def run_check(cfg: Config, notifier, data: bytes | None = None) -> Result:
     """Одна проверка: скачать фид, сравнить с прошлым разом, если есть изменения - отправить."""
     if data is None:
-        data = read_source(cfg.source.url, timeout=cfg.source.timeout)
+        data = read_source(cfg.source.url, timeout=cfg.source.timeout, headers=cfg.source.headers)
     found = parse_feed(cfg.source, data, set(cfg.items))
     current = {item_id: found.get(item_id) for item_id in cfg.items}
 

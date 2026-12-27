@@ -1,4 +1,5 @@
 import os
+import re
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -20,6 +21,7 @@ class Source:
     fields: dict = field(default_factory=dict)
     delimiter: str = ","
     items_path: str = ""
+    headers: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -51,6 +53,7 @@ def load_config(path: str | Path) -> Config:
         fields={str(k): str(v) for k, v in (src.get("fields") or {}).items()},
         delimiter=str(src.get("delimiter", ",")),
         items_path=str(src.get("items_path", "")),
+        headers={str(k): _expand_env(str(v)) for k, v in (src.get("headers") or {}).items()},
     )
     if source.type not in ("yml", "csv", "json"):
         raise ConfigError(f"не знаю тип источника {source.type!r}, есть yml, csv и json")
@@ -74,6 +77,16 @@ def load_config(path: str | Path) -> Config:
         telegram_chat_id=os.environ.get("TELEGRAM_CHAT_ID", "").strip(),
         base_dir=base_dir,
     )
+
+
+def _expand_env(value: str) -> str:
+    # ключи api в конфиге не пишем, а ссылаемся на .env: "Bearer ${SUPPLIER_API_KEY}"
+    def repl(m):
+        name = m.group(1)
+        if name not in os.environ:
+            raise ConfigError(f"в .env нет {name}, а он нужен в [source] headers")
+        return os.environ[name]
+    return re.sub(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}", repl, value)
 
 
 def _resolve(value: str, base_dir: Path) -> str:

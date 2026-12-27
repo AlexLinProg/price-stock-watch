@@ -14,6 +14,8 @@ url = "https://example.com/feed.xml"
 # вложенные поля через точку
 # items_path = "data.products"
 # fields = { id = "article", price = "prices.retail", qty = "stock.total", available = "in_stock" }
+# если api просит ключ - сам ключ кладём в .env, а тут только ссылка на него
+# headers = { Authorization = "Bearer ${SUPPLIER_API_KEY}" }
 
 [watch]
 # id товаров из фида (атрибут id у offer)
