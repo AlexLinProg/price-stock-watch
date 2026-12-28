@@ -7,6 +7,9 @@ from html import escape
 from . import diff
 from .diff import Change
 
+# у телеграма лимит 4096 символов, берём с запасом
+MAX_LEN = 4000
+
 CURRENCY = {"": "₽", "RUR": "₽", "RUB": "₽", "USD": "$", "EUR": "€", "KZT": "₸", "BYN": "Br"}
 
 
@@ -61,6 +64,28 @@ def format_message(changes: list[Change]) -> str:
     return header + "\n\n" + "\n\n".join(blocks)
 
 
+def split_message(text: str, limit: int = MAX_LEN) -> list[str]:
+    """Режем по пустым строкам между товарами, чтобы не порвать html-теги посередине."""
+    parts, cur = [], ""
+    for block in text.split("\n\n"):
+        while len(block) > limit:
+            # один блок длиннее лимита - бывает разве что с очень длинным названием
+            if cur:
+                parts.append(cur)
+                cur = ""
+            parts.append(block[:limit])
+            block = block[limit:]
+        candidate = f"{cur}\n\n{block}" if cur else block
+        if len(candidate) > limit:
+            parts.append(cur)
+            cur = block
+        else:
+            cur = candidate
+    if cur:
+        parts.append(cur)
+    return parts
+
+
 class NotifyError(Exception):
     pass
 
@@ -80,6 +105,10 @@ class TelegramNotifier:
         self.timeout = timeout
 
     def send(self, text: str):
+        for part in split_message(text):
+            self._send(part)
+
+    def _send(self, text: str):
         payload = {
             "chat_id": self.chat_id,
             "text": text,
