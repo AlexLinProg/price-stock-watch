@@ -1,3 +1,5 @@
+import json
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 
 from .config import Config, Source
@@ -8,6 +10,10 @@ from .notify import format_message
 from .storage import Storage
 
 
+class FeedError(Exception):
+    pass
+
+
 @dataclass
 class Result:
     changes: list[Change] = field(default_factory=list)
@@ -16,6 +22,17 @@ class Result:
 
 
 def parse_feed(source: Source, data: bytes, wanted: set[str]) -> dict[str, Item]:
+    try:
+        return _parse(source, data, wanted)
+    except ET.ParseError as e:
+        raise FeedError(f"битый xml в фиде: {e}") from None
+    except json.JSONDecodeError as e:
+        raise FeedError(f"в ответе не json: {e}") from None
+    except (ValueError, UnicodeDecodeError) as e:
+        raise FeedError(f"не разобрал фид: {e}") from None
+
+
+def _parse(source: Source, data: bytes, wanted: set[str]) -> dict[str, Item]:
     if source.type == "json":
         return parse_json(data, source.fields, wanted, source.items_path)
     if source.type == "csv":

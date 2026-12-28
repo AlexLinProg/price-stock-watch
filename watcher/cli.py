@@ -1,9 +1,10 @@
 import argparse
 import sys
 
-from .check import run_check
+from .check import FeedError, run_check
 from .config import ConfigError, load_config
-from .notify import ConsoleNotifier, TelegramNotifier
+from .fetch import FetchError
+from .notify import ConsoleNotifier, NotifyError, TelegramNotifier
 
 
 def cmd_check(args) -> int:
@@ -42,3 +43,10 @@ def main(argv=None) -> int:
     except ConfigError as e:
         print(f"ошибка в настройках: {e}", file=sys.stderr)
         return 2
+    except (FetchError, FeedError) as e:
+        # прошлый снимок не трогаем, в следующий раз попробуем снова
+        print(f"фид не получил: {e}", file=sys.stderr)
+        return 1
+    except NotifyError as e:
+        print(f"не отправил уведомление: {e}", file=sys.stderr)
+        return 1
