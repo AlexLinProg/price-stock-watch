@@ -27,7 +27,15 @@ class Change:
         return None
 
 
-def compare(old: dict[str, Snapshot], current: dict[str, Item | None]) -> list[Change]:
+def small_move(old: Decimal | None, new: Decimal | None, min_percent: float) -> bool:
+    """Цена сдвинулась, но меньше порога - о таком не пишем."""
+    if not min_percent or old is None or new is None or old == new or not old:
+        return False
+    return abs((new - old) / old * 100) < Decimal(str(min_percent))
+
+
+def compare(old: dict[str, Snapshot], current: dict[str, Item | None],
+            min_percent: float = 0) -> list[Change]:
     changes = []
     for item_id, item in current.items():
         prev = old.get(item_id)
@@ -49,7 +57,8 @@ def compare(old: dict[str, Snapshot], current: dict[str, Item | None]) -> list[C
         elif before.available and not item.available:
             changes.append(Change(OUT_OF_STOCK, item))
 
-        if before.price is not None and item.price is not None and before.price != item.price:
+        if (before.price is not None and item.price is not None and before.price != item.price
+                and not small_move(before.price, item.price, min_percent)):
             kind = PRICE_DOWN if item.price < before.price else PRICE_UP
             changes.append(Change(kind, item, before.price, item.price))
 

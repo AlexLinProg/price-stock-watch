@@ -29,6 +29,7 @@ class Config:
     source: Source
     items: list[str]
     db_path: Path
+    min_price_change: float = 0
     telegram_token: str = ""
     telegram_chat_id: str = ""
     base_dir: Path = field(default_factory=Path.cwd)
@@ -68,11 +69,19 @@ def load_config(path: str | Path) -> Config:
     if len(items) > MAX_ITEMS:
         raise ConfigError(f"в [watch] {len(items)} товаров, можно не больше {MAX_ITEMS}")
 
+    try:
+        min_change = float((raw.get("watch") or {}).get("min_price_change", 0))
+    except (TypeError, ValueError):
+        raise ConfigError("min_price_change должен быть числом, это проценты") from None
+    if min_change < 0:
+        raise ConfigError("min_price_change не может быть меньше нуля")
+
     db = (raw.get("storage") or {}).get("db", "watch.db")
     return Config(
         source=source,
         items=items,
         db_path=Path(_resolve(db, base_dir)),
+        min_price_change=min_change,
         telegram_token=os.environ.get("TELEGRAM_BOT_TOKEN", "").strip(),
         telegram_chat_id=os.environ.get("TELEGRAM_CHAT_ID", "").strip(),
         base_dir=base_dir,

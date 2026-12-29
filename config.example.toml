@@ -20,6 +20,8 @@ url = "https://example.com/feed.xml"
 [watch]
 # id товаров из фида (атрибут id у offer)
 items = ["1001", "1002", "1003"]
+# о цене пишу, только если она сдвинулась хотя бы на столько процентов (0 - о любом изменении)
+min_price_change = 0
 
 [storage]
 db = "watch.db"
