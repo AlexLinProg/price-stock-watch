@@ -24,9 +24,11 @@ def parse_price(value) -> Decimal | None:
     if not text:
         return None
     try:
-        return Decimal(text)
+        price = Decimal(text)
     except InvalidOperation:
         return None
+    # "NaN" и "Infinity" Decimal тоже понимает, а нам такие цены не нужны
+    return price if price.is_finite() and price >= 0 else None
 
 
 def parse_qty(value) -> int | None:
