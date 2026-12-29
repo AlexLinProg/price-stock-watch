@@ -1,4 +1,5 @@
 import json
+import time
 import urllib.error
 import urllib.request
 from decimal import Decimal
@@ -99,10 +100,12 @@ class ConsoleNotifier:
 
 
 class TelegramNotifier:
-    def __init__(self, token: str, chat_id: str, timeout: float = 20):
+    def __init__(self, token: str, chat_id: str, timeout: float = 20, retries: int = 3):
         self.token = token
         self.chat_id = chat_id
         self.timeout = timeout
+        self.retries = retries
+        self.sleep = time.sleep
 
     def send(self, text: str):
         for part in split_message(text):
@@ -115,6 +118,19 @@ class TelegramNotifier:
             "parse_mode": "HTML",
             "disable_web_page_preview": True,
         }
+        for attempt in range(1, self.retries + 1):
+            try:
+                answer = self._post(payload)
+            except _Retry as r:
+                if attempt == self.retries:
+                    raise NotifyError(f"telegram так и не принял сообщение: {r.reason}") from None
+                self.sleep(r.wait)
+                continue
+            if not answer.get("ok"):
+                raise NotifyError(f"telegram не принял сообщение: {answer.get('description')}")
+            return
+
+    def _post(self, payload: dict) -> dict:
         req = urllib.request.Request(
             f"https://api.telegram.org/bot{self.token}/sendMessage",
             data=json.dumps(payload).encode(),
@@ -122,18 +138,28 @@ class TelegramNotifier:
         )
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                answer = json.loads(resp.read())
+                return json.loads(resp.read())
         except urllib.error.HTTPError as e:
             # в тексте ошибки не должно быть ссылки с токеном, берём только ответ телеграма
-            raise NotifyError(f"telegram ответил {e.code}: {_tg_description(e)}") from None
+            body = _tg_body(e)
+            if e.code == 429:
+                wait = (body.get("parameters") or {}).get("retry_after", 5)
+                raise _Retry(min(float(wait), 60), "слишком часто шлём (429)") from None
+            if e.code >= 500:
+                raise _Retry(5, f"ошибка на стороне telegram ({e.code})") from None
+            raise NotifyError(f"telegram ответил {e.code}: {body.get('description', '')}") from None
         except (urllib.error.URLError, TimeoutError, OSError) as e:
-            raise NotifyError(f"не достучался до telegram: {getattr(e, 'reason', e)}") from None
-        if not answer.get("ok"):
-            raise NotifyError(f"telegram не принял сообщение: {answer.get('description')}")
+            raise _Retry(5, f"не достучался: {getattr(e, 'reason', e)}") from None
 
 
-def _tg_description(err) -> str:
+class _Retry(Exception):
+    def __init__(self, wait: float, reason: str):
+        self.wait = wait
+        self.reason = reason
+
+
+def _tg_body(err) -> dict:
     try:
-        return json.loads(err.read()).get("description", "")
+        return json.loads(err.read())
     except Exception:
-        return ""
+        return {}
