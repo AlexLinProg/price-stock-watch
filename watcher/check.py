@@ -50,6 +50,9 @@ def run_check(cfg: Config, notifier, data: bytes | None = None) -> Result:
     store = Storage(cfg.db_path)
     try:
         old = store.load_state()
+        if old and not any(current.values()) and any(s.in_feed for s in old.values()):
+            # поставщик отдал пустой фид или страницу-заглушку, не надо писать, что пропало всё
+            raise FeedError("в фиде нет ни одного товара из списка, похоже фид пустой или сломан")
         result = Result(
             changes=compare(old, current, cfg.min_price_change),
             first_run=not old,
