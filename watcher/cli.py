@@ -1,7 +1,10 @@
 import argparse
 import sys
+import tempfile
+from dataclasses import replace
 from datetime import datetime
 from decimal import Decimal
+from pathlib import Path
 
 from .check import FeedError, run_check
 from .config import ConfigError, load_config
@@ -82,6 +85,26 @@ def cmd_history(args) -> int:
     return 0
 
 
+DEMO_DIR = Path(__file__).resolve().parent.parent / "demo"
+
+
+def cmd_demo(args) -> int:
+    """Прогоняет три версии тестового фида подряд, как будто прошло три дня. Телеграм не нужен."""
+    cfg = load_config(DEMO_DIR / "config.toml")
+    days = sorted(DEMO_DIR.glob("day*.xml"))
+    with tempfile.TemporaryDirectory() as tmp:
+        cfg = replace(cfg, db_path=Path(tmp) / "demo.db")
+        for n, path in enumerate(days, 1):
+            print(f"== день {n} ({path.name}) ==")
+            result = run_check(cfg, ConsoleNotifier(), data=path.read_bytes())
+            if result.first_run:
+                print(f"первый запуск, запомнил товары ({len(cfg.items)})\n")
+            elif not result.changes:
+                print("изменений нет\n")
+    print(f"порог по цене в демо {cfg.min_price_change:g}%, поэтому воронка за 1 490 и сироп за 655 прошли молча")
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="watcher", description="следит за ценами и остатками в фиде")
     parser.add_argument("-c", "--config", default="config.toml", help="файл настроек (по умолчанию config.toml)")
@@ -98,6 +121,9 @@ def main(argv=None) -> int:
     p.add_argument("item_id")
     p.add_argument("-n", "--limit", type=int, default=20, help="сколько последних записей (20)")
     p.set_defaults(func=cmd_history)
+
+    p = sub.add_parser("demo", help="показать, как это работает, на тестовом фиде")
+    p.set_defaults(func=cmd_demo)
 
     args = parser.parse_args(argv)
     try:
