@@ -1,10 +1,13 @@
 import argparse
 import sys
+from datetime import datetime
+from decimal import Decimal
 
 from .check import FeedError, run_check
 from .config import ConfigError, load_config
 from .fetch import FetchError
-from .notify import ConsoleNotifier, NotifyError, TelegramNotifier
+from .notify import ConsoleNotifier, NotifyError, TelegramNotifier, money
+from .storage import Storage
 
 
 def cmd_check(args) -> int:
@@ -28,6 +31,57 @@ def cmd_check(args) -> int:
     return 0
 
 
+def _local_time(ts: str) -> str:
+    return datetime.fromisoformat(ts).astimezone().strftime("%d.%m.%Y %H:%M")
+
+
+def _stock(available, qty) -> str:
+    if not available:
+        return "нет в наличии"
+    return f"в наличии, {qty} шт." if qty is not None else "в наличии"
+
+
+def cmd_items(args) -> int:
+    cfg = load_config(args.config)
+    store = Storage(cfg.db_path)
+    try:
+        state = store.load_state()
+    finally:
+        store.close()
+    for item_id in cfg.items:
+        snap = state.get(item_id)
+        if snap is None:
+            print(f"{item_id}: ещё не видел в фиде")
+            continue
+        item = snap.item
+        line = f"{item_id}: {item.name} - {money(item.price, item.currency)}, {_stock(item.available, item.qty)}"
+        if not snap.in_feed:
+            line += " (сейчас нет в фиде)"
+        print(line)
+    return 0
+
+
+def cmd_history(args) -> int:
+    cfg = load_config(args.config)
+    store = Storage(cfg.db_path)
+    try:
+        rows = store.history(args.item_id, args.limit)
+        currency = store.load_state().get(args.item_id)
+    finally:
+        store.close()
+    if not rows:
+        print(f"по {args.item_id} истории нет")
+        return 0
+    cur = currency.item.currency if currency else ""
+    for ts, price, available, qty, in_feed in rows:
+        if not in_feed:
+            print(f"{_local_time(ts)}  пропал из фида")
+            continue
+        price = Decimal(price) if price is not None else None
+        print(f"{_local_time(ts)}  {money(price, cur)}  {_stock(available, qty)}")
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="watcher", description="следит за ценами и остатками в фиде")
     parser.add_argument("-c", "--config", default="config.toml", help="файл настроек (по умолчанию config.toml)")
@@ -36,6 +90,14 @@ def main(argv=None) -> int:
     p = sub.add_parser("check", help="проверить фид и отправить изменения")
     p.add_argument("--dry-run", action="store_true", help="не слать в телеграм, а напечатать")
     p.set_defaults(func=cmd_check)
+
+    p = sub.add_parser("items", help="что сейчас известно по каждому товару")
+    p.set_defaults(func=cmd_items)
+
+    p = sub.add_parser("history", help="история цены и остатка товара")
+    p.add_argument("item_id")
+    p.add_argument("-n", "--limit", type=int, default=20, help="сколько последних записей (20)")
+    p.set_defaults(func=cmd_history)
 
     args = parser.parse_args(argv)
     try:
