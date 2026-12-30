@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<yml_catalog date="2026-12-01 09:00">
+  <shop>
+    <name>Тестовый склад</name>
+    <company>Тестовый склад</company>
+    <url>https://example.com/</url>
+    <currencies><currency id="RUR" rate="1"/></currencies>
+    <offers>
+      <offer id="cf-101" available="true">
+        <url>https://example.com/p/cf-101</url>
+        <price>1290</price>
+        <currencyId>RUR</currencyId>
+        <name>Кофе в зёрнах Бразилия Сантос 1 кг</name>
+        <count>14</count>
+      </offer>
+      <offer id="cf-102" available="true">
+        <url>https://example.com/p/cf-102</url>
+        <price>1650</price>
+        <currencyId>RUR</currencyId>
+        <name>Кофе в зёрнах Эфиопия Сидамо 1 кг</name>
+        <count>6</count>
+      </offer>
+      <offer id="cf-103" available="false">
+        <url>https://example.com/p/cf-103</url>
+        <price>520</price>
+        <currencyId>RUR</currencyId>
+        <name>Кофе в зёрнах Колумбия Супремо 250 г</name>
+        <count>0</count>
+      </offer>
+      <offer id="tea-201" available="true">
+        <url>https://example.com/p/tea-201</url>
+        <price>480</price>
+        <currencyId>RUR</currencyId>
+        <name>Чай улун Те Гуань Инь 100 г</name>
+        <count>22</count>
+      </offer>
+      <offer id="tea-202" available="true">
+        <url>https://example.com/p/tea-202</url>
+        <price>1890</price>
+        <currencyId>RUR</currencyId>
+        <name>Чай пуэр шу 357 г</name>
+        <count>3</count>
+      </offer>
+      <offer id="acc-301" available="true">
+        <url>https://example.com/p/acc-301</url>
+        <price>390</price>
+        <currencyId>RUR</currencyId>
+        <name>Фильтры бумажные для воронки, 100 шт.</name>
+        <count>40</count>
+      </offer>
+      <offer id="acc-302" available="true">
+        <url>https://example.com/p/acc-302</url>
+        <price>1450</price>
+        <currencyId>RUR</currencyId>
+        <name>Воронка керамическая 02</name>
+        <count>2</count>
+      </offer>
+      <offer id="acc-303" available="true">
+        <url>https://example.com/p/acc-303</url>
+        <price>5990</price>
+        <currencyId>RUR</currencyId>
+        <name>Кемекс 6 чашек</name>
+        <count>1</count>
+      </offer>
+      <offer id="syr-401" available="true">
+        <url>https://example.com/p/syr-401</url>
+        <price>640</price>
+        <currencyId>RUR</currencyId>
+        <name>Сироп ванильный 1 л</name>
+        <count>12</count>
+      </offer>
+      <offer id="syr-402" available="true">
+        <url>https://example.com/p/syr-402</url>
+        <price>640</price>
+        <currencyId>RUR</currencyId>
+        <name>Сироп карамель солёная 1 л</name>
+        <count>9</count>
+      </offer>
+    </offers>
+  </shop>
+</yml_catalog>

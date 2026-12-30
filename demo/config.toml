@@ -1,0 +1,11 @@
+# настройки для демо: фид лежит рядом, телеграм не нужен
+[source]
+type = "yml"
+url = "day1.xml"
+
+[watch]
+items = ["cf-101", "cf-103", "tea-202", "acc-301", "acc-302", "syr-401"]
+min_price_change = 3
+
+[storage]
+db = "demo.db"
