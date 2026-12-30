@@ -34,8 +34,10 @@ def describe(ch: Change) -> str:
         return "❌ закончился"
     if ch.kind in (diff.PRICE_DOWN, diff.PRICE_UP):
         icon = "📉" if ch.kind == diff.PRICE_DOWN else "📈"
-        return (f"{icon} цена {money(ch.new, item.currency)}, была {money(ch.old, item.currency)} "
-                f"({ch.percent:+.1f}%)")
+        line = f"{icon} цена {money(ch.new, item.currency)}, была {money(ch.old, item.currency)}"
+        if ch.percent is not None:
+            line += f" ({ch.percent:+.1f}%)"
+        return line
     if ch.kind == diff.QTY:
         return f"📦 остаток {ch.new} шт., был {ch.old}"
     if ch.kind == diff.GONE:
