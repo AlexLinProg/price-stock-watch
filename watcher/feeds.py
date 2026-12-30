@@ -1,6 +1,7 @@
 import csv
 import io
 import json
+import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
@@ -20,15 +21,15 @@ class Item:
 def parse_price(value) -> Decimal | None:
     if value is None:
         return None
-    text = str(value).strip().replace(" ", "").replace("\xa0", "").replace(",", ".")
+    # в csv и api цену иногда отдают как "1 290,50 руб." или "1290 ₽", оставляем только число
+    # заодно отсекаются "NaN" и "Infinity", которые Decimal иначе бы съел
+    text = re.sub(r"[^0-9.]", "", str(value).replace(",", ".")).strip(".")
     if not text:
         return None
     try:
-        price = Decimal(text)
+        return Decimal(text)
     except InvalidOperation:
         return None
-    # "NaN" и "Infinity" Decimal тоже понимает, а нам такие цены не нужны
-    return price if price.is_finite() and price >= 0 else None
 
 
 def parse_qty(value) -> int | None:
